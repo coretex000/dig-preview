@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dig Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=Archivo:wght@800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#131313;--pan:#1c1c1c;--line:#2e2e2e;--ink:#ece8e1;--dim:#9b968e;--red:#ff3b2f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:960px;margin:0 auto}
+header{border-bottom:6px solid var(--red)}
+h1{font:800 clamp(30px,5vw,44px)/1.05 Archivo,sans-serif;margin:0}
+.sub{color:var(--dim);margin:.4em 0 0;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+select{font:16px "Noto Sans JP",sans-serif;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:9px 10px;min-height:44px}
+a{color:var(--ink)}
+.t{padding:18px 0;border-bottom:1px solid var(--line);scroll-margin-top:12px}
+.t:target{background:linear-gradient(90deg,rgba(255,59,47,.12),transparent)}
+.hd{display:flex;gap:14px;align-items:baseline}
+.bpm{font:700 34px/1 "Archivo Narrow",sans-serif;color:var(--red);min-width:72px;text-align:right;white-space:nowrap}
+.bpm small{display:block;font-size:11px;color:var(--dim);font-weight:500}
+.ti{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.ti span{color:var(--dim);font-weight:400}
+.meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 12px}
+.tag{border:1px solid var(--line);border-radius:3px;padding:0 6px;color:var(--ink)}
+.tag.new{border-color:var(--red);color:var(--red)}
+.why{font-size:14px;margin:8px 0 0}
+iframe{display:block;width:100%;height:150px;border:0;margin-top:10px;border-radius:6px;background:var(--pan)}
+.nop{margin-top:10px;font-size:14px;color:var(--dim)}
+.nop a{margin-right:14px}
+</style>
+</head>
+<body>
+<header><div class="band">
+ <h1>Dig Preview</h1>
+ <p class="sub">Hardcore Dig Log の試聴用ページ。Deezer の公式プレーヤーで30秒試聴できます。印やメモは Dig Log 側で付けてください。</p>
+ <div class="bar"><select id="week" aria-label="週"></select><a href="https://claude.ai/artifact/LSKwnqhRVc1JCwqSybAN6E">Dig Log を開く</a></div>
+</div></header>
+<main class="band" id="list"><p class="sub">読み込み中…</p></main>
+<script>
+{
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rows=[];
+function render(){
+ const w=document.getElementById('week').value;
+ const v=rows.filter(r=>r.week===w).sort((a,b)=>a.order-b.order);
+ document.getElementById('list').innerHTML=v.map(r=>{
+  const q=encodeURIComponent(r.artist+' '+r.title.replace(/\s*[\(\[].*$/,''));
+  const player=r.deezer?`<iframe title="${esc(r.artist+' – '+r.title)}" loading="lazy" src="https://widget.deezer.com/widget/dark/track/${encodeURIComponent(r.deezer)}" allow="encrypted-media; clipboard-write"></iframe>`
+   :`<p class="nop">Deezer に見つからなかった曲です。<a href="${esc(r.apple)}" target="_blank" rel="noopener">Apple Music で試聴</a><a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube で探す</a></p>`;
+  return `<section class="t" id="${esc(r.id)}"><div class="hd"><div class="bpm">${r.bpm?esc(r.bpm):'—'}<small>${r.bpmSrc==='analyzed'?'実測 BPM':'BPM 要確認'}</small></div>
+   <div><div class="ti"><span>${esc(r.artist)} – </span>${esc(r.title)}</div>
+   <div class="meta"><span class="tag ${r.kind==='new'?'new':''}">${r.kind==='new'?'新譜':'過去曲'}</span><span>${esc(r.genre)}</span><span>キー ${esc(r.key)}</span><span>${esc(r.release)}</span></div></div></div>
+   <p class="why">${esc(r.reason)}</p>${player}</section>`}).join('')||'<p class="sub">この週の曲はありません。</p>';
+ if(location.hash){const el=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(el)el.scrollIntoView()}
+}
+fetch('data/tracks.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{
+ rows=d;const weeks=[...new Set(d.map(r=>r.week))].sort().reverse();
+ const s=document.getElementById('week');
+ s.innerHTML=weeks.map(w=>`<option value="${esc(w)}">${esc(w)} の Dig</option>`).join('');
+ const h=location.hash&&d.find(r=>'#'+r.id===decodeURIComponent(location.hash));
+ if(h)s.value=h.week;
+ s.addEventListener('change',()=>{history.replaceState(null,'',location.pathname);render()});
+ render();
+}).catch(()=>{document.getElementById('list').innerHTML='<p class="sub">データを読み込めませんでした。</p>'});
+}
+</script>
+</body>
+</html>
